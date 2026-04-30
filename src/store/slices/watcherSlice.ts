@@ -8,6 +8,8 @@ import type { StateCreator } from "zustand";
 import type { FullAppStore } from "./types";
 import { AppErrorType } from "../../types";
 
+const SESSION_AUTO_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+
 // ============================================================================
 // State Interface
 // ============================================================================
@@ -82,9 +84,21 @@ export const createWatcherSlice: StateCreator<
   triggerSessionRefresh: async (projectPath, sessionPath) => {
     try {
       const { selectedSession, selectSession } = get();
+      const refreshKey = `session:${sessionPath}`;
+      const lastRefreshAt = get().lastUpdateTime[refreshKey] ?? 0;
+
+      if (Date.now() - lastRefreshAt < SESSION_AUTO_REFRESH_INTERVAL_MS) {
+        return;
+      }
 
       // If this is the currently selected session, reload its messages
       if (selectedSession && selectedSession.file_path === sessionPath) {
+        set((state) => ({
+          lastUpdateTime: {
+            ...state.lastUpdateTime,
+            [refreshKey]: Date.now(),
+          },
+        }));
         await selectSession(selectedSession);
       }
     } catch (error) {
